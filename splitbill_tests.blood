@@ -1,0 +1,63 @@
+namespace splitbill
+
+test "amounts become cents" {
+    assert parse_cents("30") == .Some(3000)
+    assert parse_cents("12.5") == .Some(1250)
+    assert parse_cents("0.05") == .Some(5)
+    for bad in ["", "0", "-3", ".5", "5.", "1.234", "1.2.3", "ten", "99999999999999999999"] {
+        assert parse_cents(bad) == .None
+    }
+}
+
+test "no for list means everyone, including people named later" {
+    let s = summarize("Ann 30 dinner\nBob 3 water for Cat\n")?
+    assert s.people.len() == 3
+    assert s.people[2] == Person { name: "Cat", paid: 0, share: 1300, balance: -1300 }
+}
+
+test "two people settle with one payment" {
+    let s = summarize("# trip\nAnn 30 dinner\nBob 10 taxi\n")?
+    assert s.total == 4000
+    assert s.transfers.len() == 1
+    assert s.transfers[0] == Transfer { from: "Bob", to: "Ann", cents: 1000 }
+}
+
+test "a for list limits who shares" {
+    let s = summarize("Ann 10 snacks for Bob, Cat and Dan\n")?
+    assert s.people[0].share == 0
+    assert s.people[1].share == 334
+    assert s.people[2].share == 333
+    assert s.transfers.len() == 3
+}
+
+test "errors name the line" {
+    assert report("Ann 3\n\nBob lots\n") == "{\"error\":{\"line\":3,\"reason\":\"\\\"lots\\\" is not an amount\"}}"
+}
+
+// Property test: random expenses must always balance and settle to zero.
+test "transfers clear every balance" (seed: u64, mut t: std.Tape) {
+    let names = ["Ann", "Bob", "Cat", "Dan"]
+    let text = ""
+    for _i in 0..1 + t.pick(8) {
+        let payer = names[t.pick(4)]
+        let cents = 1 + t.pick(100_000)
+        text.push("$payer ${cents / 100}.${cents % 100 / 10}${cents % 10}")
+        if t.pick(2) == 1 { text.push(" for ${names[t.pick(4)]}, ${names[t.pick(4)]}") }
+        text.push("\n")
+    }
+    let s = summarize(text)?
+    let left: Map<str, i64> = Map.new()
+    let sum: i64 = 0
+    for p in s.people {
+        left.insert(p.name.clone(), p.balance)
+        sum += p.balance
+    }
+    assert sum == 0
+    for x in s.transfers {
+        assert x.cents > 0
+        left.insert(x.from.clone(), (left.lookup(x.from) ?? 0) + x.cents)
+        left.insert(x.to.clone(), (left.lookup(x.to) ?? 0) - x.cents)
+    }
+    for p in s.people { assert left.lookup(p.name) == .Some(0) }
+    assert s.people.is_empty() || s.transfers.len() < s.people.len()
+}

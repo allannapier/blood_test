@@ -1,0 +1,29 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    # The job is root inside the container, and it has the Clang and wasm-ld that Blood needs.
+    container: debian:trixie
+    steps:
+      - name: Install system packages
+        run: apt-get update -qq && apt-get install -y -qq ca-certificates curl git clang lld
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Blood
+        run: |
+          sh scripts/setup.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood check && blood lint
+      - run: npm test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: web/

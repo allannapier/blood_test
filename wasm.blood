@@ -1,0 +1,20 @@
+namespace splitbill
+
+/// The browser's entry point. Writes the report as JSON into `out` and returns its length; if that
+/// is more than `out` holds, nothing is written and the caller tries again with a bigger buffer.
+@export("splitbill_report") pub fn report_export(input: [u8], mut out: [u8]) -> u64 {
+    let json = if input.len() > MAX_INPUT {
+        "{\"error\":{\"line\":0,\"reason\":\"that is too much text\"}}"
+    } else {
+        try {
+            report(std.text.from_utf8_slice(input)?)
+        } catch {
+            std.Malformed { .. } => "{\"error\":{\"line\":0,\"reason\":\"that is not valid text\"}}",
+        }
+    }
+    let n = json.len()
+    if n <= out.len() {
+        for i in 0..n { out[i] = json.byte(i) }
+    }
+    n
+}
