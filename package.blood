@@ -1,0 +1,7 @@
+/// Split shared expenses and work out who pays whom.
+Package {
+    name: "splitbill"
+    version: "0.1.0"
+    src: "."
+    ffi: Ffi { symbols: ["splitbill_*"] }
+}

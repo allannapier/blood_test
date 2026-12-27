@@ -1,0 +1,176 @@
+/// Split shared expenses. One expense per line:
+/// `NAME AMOUNT [description] [for NAME, NAME...]`
+namespace splitbill
+
+/// The largest single expense, in cents. With `MAX_INPUT` it keeps every total inside `i64`.
+pub const MAX_CENTS: i64 = 100_000_000_000
+
+/// The largest accepted input, in bytes.
+pub const MAX_INPUT: u64 = 65_536
+
+@derive(Show, Eq)
+pub struct BadLine { line: u64, reason: str }
+
+pub struct Expense { payer: str, cents: i64, split: Vec<str> }
+
+@derive(std.Json, Eq, Show)
+pub struct Person { name: str, paid: i64, share: i64, balance: i64 }
+
+@derive(std.Json, Eq, Show)
+pub struct Transfer { from: str, to: str, cents: i64 }
+
+@derive(std.Json)
+pub struct Summary { total: i64, people: Vec<Person>, transfers: Vec<Transfer> }
+
+/// `"12.5"` -> `1250`. `.None` unless it is a positive amount with at most two decimals.
+pub fn parse_cents(text: str) -> Option<i64> {
+    let whole: i64 = 0
+    let frac: i64 = 0
+    let digits: u64 = 0
+    let decimals: u64 = 0
+    let dot = false
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if c == '.' {
+            if dot || digits == 0 { return .None }
+            dot = true
+        } else {
+            if c < '0' || c > '9' { return .None }
+            let d = (c - '0').to_i64()
+            if dot {
+                decimals += 1
+                if decimals > 2 { return .None }
+                frac = frac * 10 + d
+            } else {
+                digits += 1
+                whole = whole * 10 + d
+                if whole > MAX_CENTS / 100 { return .None }
+            }
+        }
+    }
+    if digits == 0 || (dot && decimals == 0) { return .None }
+    if decimals == 1 { frac *= 10 }
+    let cents = whole * 100 + frac
+    if cents == 0 || cents > MAX_CENTS { .None } else { .Some(cents) }
+}
+
+fn add_unique(mut names: Vec<str>, name: str) {
+    if !names.contains(name) { names.push(name.clone()) }
+}
+
+fn parse_line(text: str, line: u64) -> Expense fails { BadLine } {
+    let words: Vec<str> = []
+    for w in text.replace(",", " , ").split(" ") {
+        if !w.is_empty() { words.push(w.clone()) }
+    }
+    if words.len() < 2 { fail BadLine { line, reason: "write a name, then an amount" } }
+    if words[0] == "," || words[0] == "for" { fail BadLine { line, reason: "start with who paid" } }
+    let .Some(cents) = parse_cents(words[1]) else {
+        fail BadLine { line, reason: "\"${words[1]}\" is not an amount" }
+    }
+    // The last `for` starts the list, so a description may contain the word too.
+    let start: u64 = 0
+    for i in 2..words.len() {
+        if words[i] == "for" { start = i + 1 }
+    }
+    let split: Vec<str> = []
+    if start > 0 {
+        for i in start..words.len() {
+            if words[i] != "," && words[i] != "and" { add_unique(mut split, words[i]) }
+        }
+        if split.is_empty() { fail BadLine { line, reason: "name someone after \"for\"" } }
+    }
+    Expense { payer: words[0].clone(), cents, split }
+}
+
+/// An empty `split` means everyone.
+pub fn parse(text: str) -> Vec<Expense> fails { BadLine } {
+    let out: Vec<Expense> = []
+    let line: u64 = 0
+    for raw in text.lines() {
+        line += 1
+        let l = raw.trim()
+        if l.is_empty() || l.starts_with("#") { continue }
+        out.push(parse_line(l, line)?)
+    }
+    out
+}
+
+fn index_of(mut people: Vec<Person>, mut seen: Map<str, u64>, name: str) -> u64 {
+    if seen.lookup(name) is .Some(i) { return i }
+    let i = people.len()
+    seen.insert(name.clone(), i)
+    people.push(Person { name: name.clone(), paid: 0, share: 0, balance: 0 })
+    i
+}
+
+/// Totals per person, in the order names first appear. Spare cents go to the first names listed.
+pub fn tally(expenses: Vec<Expense>) -> Vec<Person> {
+    let people: Vec<Person> = []
+    let seen: Map<str, u64> = Map.new()
+    for e in expenses {
+        let _ = index_of(mut people, mut seen, e.payer)
+        for name in e.split {
+            let _ = index_of(mut people, mut seen, name)
+        }
+    }
+    for e in expenses {
+        let payer = index_of(mut people, mut seen, e.payer)
+        people[payer].paid += e.cents
+        let among: Vec<u64> = []
+        if e.split.is_empty() {
+            for i in 0..people.len() { among.push(i) }
+        } else {
+            for name in e.split { among.push(index_of(mut people, mut seen, name)) }
+        }
+        let each = e.cents / among.len().to_i64()
+        let spare = e.cents - each * among.len().to_i64()
+        for k in 0..among.len() {
+            let extra: i64 = if k.to_i64() < spare { 1 } else { 0 }
+            people[among[k]].share += each + extra
+        }
+    }
+    for p in mut people { p.balance = p.paid - p.share }
+    people
+}
+
+/// The biggest debtor pays the biggest creditor until everyone is square.
+pub fn settle(people: Vec<Person>) -> Vec<Transfer> {
+    let left: Vec<i64> = []
+    for p in people { left.push(p.balance) }
+    let out: Vec<Transfer> = []
+    loop {
+        let low: u64 = 0
+        let high: u64 = 0
+        for i in 0..left.len() {
+            if left[i] < left[low] { low = i }
+            if left[i] > left[high] { high = i }
+        }
+        if left.is_empty() || left[low] >= 0 || left[high] <= 0 { break }
+        let cents = std.num.min(0 - left[low], left[high])
+        left[low] += cents
+        left[high] -= cents
+        out.push(Transfer { from: people[low].name.clone(), to: people[high].name.clone(), cents })
+    }
+    out
+}
+
+pub fn summarize(text: str) -> Summary fails { BadLine } {
+    let people = tally(parse(text)?)
+    let total: i64 = 0
+    for p in people { total += p.paid }
+    let transfers = settle(people)
+    Summary { total, people, transfers }
+}
+
+/// The JSON the web page reads: `{"ok":{..}}` or `{"error":{..}}`.
+pub fn report(text: str) -> str {
+    try {
+        "{\"ok\":${std.json.encode(summarize(text)?)}}"
+    } catch {
+        BadLine { line, reason } => "{\"error\":${std.json.encode(Failure { line, reason: reason.clone() })}}",
+    }
+}
+
+@derive(std.Json)
+struct Failure { line: u64, reason: str }
