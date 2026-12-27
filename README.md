@@ -21,3 +21,6 @@ npm run serve                       # http://localhost:8000
 
 What it tries out: typed errors, derived JSON, a property test with random expenses
 ([`splitbill_tests.blood`](splitbill_tests.blood)) and `@export` to WebAssembly.
+
+Cloudflare Workers Builds deploys `web/` using [`wrangler.toml`](wrangler.toml); `scripts/build.sh`
+installs Blood and Clang there first.
