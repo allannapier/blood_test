@@ -1,0 +1,64 @@
+/// Both kernels write, for each pixel, how many steps `z = z*z + c` stays within radius 2.
+/// Pixel `(px, py)` is `c = (x0 + px*step, y0 + py*step)`; `out` holds rows `row0..row0 + rows`.
+namespace fractal
+
+/// One pixel at a time in 64-bit floats: the same arithmetic as the JavaScript version.
+@export("fractal_scalar") pub fn scalar(x0: f64, y0: f64, step: f64, width: u32, row0: u32, rows: u32, max: u32, mut out: [u32]) {
+    let w = width.to_u64()
+    if out.len() < w * rows.to_u64() { return }
+    for r in 0..rows.to_u64() {
+        let ci = y0 + (row0.to_u64() + r).to_f64() * step
+        for px in 0..w {
+            let cr = x0 + px.to_f64() * step
+            let x: f64 = 0.0
+            let y: f64 = 0.0
+            let n: u32 = 0
+            while n < max && x * x + y * y <= 4.0f64 {
+                let t = x * x - y * y + cr
+                y = 2.0 * x * y + ci
+                x = t
+                n += 1
+            }
+            out[r * w + px] = n
+        }
+    }
+}
+
+/// Four pixels per instruction in 32-bit floats, so it loses detail sooner when zoomed in.
+@export("fractal_simd") pub fn simd4(x0: f64, y0: f64, step: f64, width: u32, row0: u32, rows: u32, max: u32, mut out: [u32]) {
+    let w = width.to_u64()
+    if out.len() < w * rows.to_u64() { return }
+    let four = std.simd.f32x4.splat(4.0)
+    let one = std.simd.f32x4.splat(1.0)
+    let two = std.simd.f32x4.splat(2.0)
+    let zero = std.simd.f32x4.splat(0.0)
+    for r in 0..rows.to_u64() {
+        let ci = std.simd.f32x4.splat((y0 + (row0.to_u64() + r).to_f64() * step).to_f32())
+        loop (px: u64 = 0) {
+            if px >= w { break }
+            let left = x0 + px.to_f64() * step
+            let cr = std.simd.f32x4.from_array([
+                left.to_f32(), (left + step).to_f32(),
+                (left + 2.0 * step).to_f32(), (left + 3.0 * step).to_f32(),
+            ])
+            let x = zero
+            let y = zero
+            let count = zero
+            let n: u32 = 0
+            while n < max {
+                let xx = x * x
+                let yy = y * y
+                // An escaped pixel only moves further out, so it never counts again.
+                let inside = (xx + yy) <= four
+                if !std.simd.boolx4.any(inside) { break }
+                count += std.simd.f32x4.select(inside, one, zero)
+                y = two * x * y + ci
+                x = xx - yy + cr
+                n += 1
+            }
+            let counts = std.simd.f32x4.to_array(count)
+            for lane in 0..std.num.min(w - px, 4) { out[r * w + px + lane] = counts[lane].to_u32() }
+            continue(px + 4)
+        }
+    }
+}

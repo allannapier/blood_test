@@ -1,0 +1,8 @@
+/// The Mandelbrot set, plain and SIMD, for the browser.
+Package {
+    name: "fractal"
+    version: "0.1.0"
+    src: "."
+    caps: []
+    ffi: Ffi { symbols: ["fractal_*"] }
+}

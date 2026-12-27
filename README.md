@@ -1,26 +1,25 @@
 # blood_test
 
-Split the bill: a small web app for trying out the [Blood](https://github.com/anomalyco/blood)
-language (pre-alpha, 0.0.25). Type one expense per line and see who pays whom.
+A trial of the [Blood](https://github.com/anomalyco/blood) language (pre-alpha, 0.0.25), compiled
+to WebAssembly. Two pages:
 
-```
-Ann 60 dinner
-Bob 24.50 taxi
-Cat 12 coffee for Ann, Cat
-```
+- **Fractal** (`/`): the Mandelbrot set, drawn by JavaScript, Blood or Blood with SIMD, with the time
+  for each frame and a benchmark button. Kernels: [`fractal/fractal.blood`](fractal/fractal.blood).
+- **Split the bill** (`/bill`): type one expense per line and see who pays whom.
+  Logic: [`bill/splitbill.blood`](bill/splitbill.blood).
 
-The logic is Blood ([`splitbill.blood`](splitbill.blood)) compiled to WebAssembly. The page is
-plain HTML and JavaScript in [`web/`](web/).
+The pages are plain HTML and JavaScript in [`web/`](web/).
 
 ```sh
 sh scripts/setup.sh                 # installs Blood; needs curl, Clang 16+ and wasm-ld
 export PATH="$HOME/.blood/bin:$PATH"
-npm test                            # Blood tests, WebAssembly build, module tests
+npm test                            # Blood tests, WebAssembly builds, module tests
 npm run serve                       # http://localhost:8000
 ```
 
-What it tries out: typed errors, derived JSON, a property test with random expenses
-([`splitbill_tests.blood`](splitbill_tests.blood)) and `@export` to WebAssembly.
+On the fractal, plain Blood runs about as fast as JavaScript; the gain comes from SIMD, which works
+on 4 pixels at once in 32-bit floats. That costs precision: edge pixels differ slightly and the
+picture turns blocky when zoomed far in.
 
 Cloudflare Workers Builds deploys `web/` using [`wrangler.toml`](wrangler.toml); `scripts/build.sh`
 installs Blood and Clang there first.

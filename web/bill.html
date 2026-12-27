@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Split the bill</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { max-width: 34rem; margin: 0 auto; padding: 1rem; }
+    textarea { box-sizing: border-box; width: 100%; font: 1rem/1.5 ui-monospace, monospace; padding: .6rem; }
+    ul { list-style: none; padding: 0; }
+    li { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid #8884; }
+    small { opacity: .7; }
+    #error { color: #d33; }
+    .owes { color: #d33; }
+    .owed { color: #2a8a4a; }
+  </style>
+</head>
+<body>
+  <p><a href="./">← Fractal</a></p>
+  <h1>Split the bill</h1>
+  <label for="input"><small>One expense per line: name, amount, note, then optionally
+    “for Ann, Bob”.</small></label>
+  <textarea id="input" rows="8" autocapitalize="off" spellcheck="false"></textarea>
+  <p id="error" role="alert"></p>
+  <section id="results" hidden>
+    <h2>Who pays whom</h2>
+    <ul id="transfers"></ul>
+    <h2>Balances</h2>
+    <p><small>Total spent: <span id="total"></span></small></p>
+    <ul id="people"></ul>
+  </section>
+  <script type="module" src="./bill.js"></script>
+</body>
+</html>

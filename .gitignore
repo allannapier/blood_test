@@ -1,4 +1,4 @@
 .blood/
-web/splitbill.wasm
+web/*.wasm
 node_modules/
 .wrangler/
