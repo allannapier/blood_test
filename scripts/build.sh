@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds web/splitbill.wasm, fetching whatever the machine lacks. Cloudflare's build image has
+# Builds web/*.wasm, fetching whatever the machine lacks. Cloudflare's build image has
 # neither Blood nor Clang.
 set -eu
 cd "$(dirname "$0")/.."
@@ -24,4 +24,6 @@ if ! command -v clang >/dev/null || ! command -v wasm-ld >/dev/null; then
 fi
 
 command -v blood >/dev/null || sh scripts/setup.sh
-blood build splitbill --target wasm32-unknown-unknown --emit cdylib -o web/splitbill.wasm
+for pkg in splitbill fractal; do
+  blood build "$pkg" --target wasm32-unknown-unknown --emit cdylib -o "web/$pkg.wasm"
+done

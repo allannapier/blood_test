@@ -3,33 +3,52 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Split the bill</title>
+  <title>Blood fractal</title>
   <link rel="icon" href="data:,">
   <style>
     :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
     body { max-width: 34rem; margin: 0 auto; padding: 1rem; }
-    textarea { box-sizing: border-box; width: 100%; font: 1rem/1.5 ui-monospace, monospace; padding: .6rem; }
+    h1 { margin: 0 0 .75rem; font-size: 1.5rem; }
+    canvas { display: block; width: 100%; aspect-ratio: 1; background: #000; border-radius: .5rem;
+      cursor: zoom-in; touch-action: manipulation; }
+    .row { display: flex; gap: .5rem; margin: .5rem 0; }
+    button { flex: 1; font: inherit; padding: .6rem .25rem; border: 1px solid #8886; border-radius: .5rem;
+      background: transparent; color: inherit; }
+    button[aria-pressed="true"] { background: #b3202a; border-color: #b3202a; color: #fff; }
+    button:disabled { opacity: .5; }
+    #status { font-variant-numeric: tabular-nums; }
     ul { list-style: none; padding: 0; }
-    li { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid #8884; }
+    li { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem; margin: .75rem 0;
+      font-variant-numeric: tabular-nums; }
+    li i { grid-column: 1 / -1; height: .5rem; background: #b3202a; border-radius: .25rem; }
     small { opacity: .7; }
     #error { color: #d33; }
-    .owes { color: #d33; }
-    .owed { color: #2a8a4a; }
   </style>
 </head>
 <body>
-  <h1>Split the bill</h1>
-  <label for="input"><small>One expense per line: name, amount, note, then optionally
-    “for Ann, Bob”.</small></label>
-  <textarea id="input" rows="8" autocapitalize="off" spellcheck="false"></textarea>
+  <h1>Blood fractal</h1>
+  <canvas id="canvas" role="img" aria-label="Mandelbrot set. Tap to zoom in."></canvas>
+  <p id="status" role="status">Starting…</p>
   <p id="error" role="alert"></p>
-  <section id="results" hidden>
-    <h2>Who pays whom</h2>
-    <ul id="transfers"></ul>
-    <h2>Balances</h2>
-    <p><small>Total spent: <span id="total"></span></small></p>
-    <ul id="people"></ul>
+  <p id="warning" hidden><small>SIMD uses 32-bit numbers, so it turns blocky this far in. Switch to Blood to see the detail.</small></p>
+  <div class="row">
+    <button data-mode="js" aria-pressed="false" disabled>JavaScript</button>
+    <button data-mode="blood" aria-pressed="false" disabled>Blood</button>
+    <button data-mode="simd" aria-pressed="true" disabled>Blood SIMD</button>
+  </div>
+  <div class="row">
+    <button id="out" disabled>Zoom out</button>
+    <button id="reset" disabled>Reset</button>
+    <button id="run" disabled>Benchmark</button>
+  </div>
+  <p><label><input type="checkbox" id="allCores" checked disabled> Use all <span id="cores"></span> cores</label></p>
+  <section id="bench" hidden>
+    <h2>Benchmark</h2>
+    <ul id="results"></ul>
+    <p><small id="benchNote"></small></p>
   </section>
+  <p><small>Tap the picture to zoom in. Each frame is 720×720 pixels, up to 1000 steps per pixel.
+    SIMD works on 4 pixels at once. · <a href="bill.html">Bill splitter</a></small></p>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

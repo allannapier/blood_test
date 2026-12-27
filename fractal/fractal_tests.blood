@@ -1,0 +1,28 @@
+namespace fractal
+
+test "the middle of the set never escapes" {
+    let out = [7u32, 7, 7, 7, 7, 7]
+    scalar(0.0, 0.0, 0.0, 3, 0, 2, 50, mut out)
+    for i in 0..6u64 { assert out[i] == 50 }
+}
+
+test "a far point escapes after one step" {
+    let out = [0u32, 0, 0, 0]
+    simd4(3.0, 3.0, 0.0, 4, 0, 1, 50, mut out)
+    for i in 0..4u64 { assert out[i] == 1 }
+}
+
+test "simd agrees with scalar, including a partial group of four" {
+    let a = [0u32, 0, 0, 0, 0, 0]
+    let b = [0u32, 0, 0, 0, 0, 0]
+    scalar(-2.5, 1.0, 0.5, 6, 0, 1, 20, mut a)
+    simd4(-2.5, 1.0, 0.5, 6, 0, 1, 20, mut b)
+    for i in 0..6u64 { assert a[i] == b[i] }
+}
+
+test "a buffer that is too small is left alone" {
+    let out = [9u32]
+    scalar(0.0, 0.0, 0.0, 2, 0, 1, 5, mut out)
+    simd4(0.0, 0.0, 0.0, 2, 0, 1, 5, mut out)
+    assert out[0] == 9
+}
